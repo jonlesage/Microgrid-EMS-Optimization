@@ -1,8 +1,8 @@
-function [Pgrid,Pbatt,Ebatt] = battSolarOptimize(N,dt,Ppv,Pload,Einit,Cost,FinalWeight,batteryMinMax)
-% battSolarOptimize - function to optimize usage of energy storage for a
+function [Pgrid,Pbatt,Ebatt] = battSolarOptimize_fullMatrices(N,dt,Ppv,Pload,Einit,Cost,FinalWeight,batteryMinMax)
+% battSolarOptimize_fullMatrices - optimize usage of energy storage for a
 % small-scale microgrid.
 %
-% [Pgrid,Pbatt,Ebatt] = battSolarOptimize(N,dt,Ppv,Pload,Einit,Cost,...
+% [Pgrid,Pbatt,Ebatt] = battSolarOptimize_fullMatrices(N,dt,Ppv,Pload,Einit,Cost,...
 %                           FinalWeight,batteryMinMax)
 % 
 %   Inputs:
@@ -18,7 +18,7 @@ function [Pgrid,Pbatt,Ebatt] = battSolarOptimize(N,dt,Ppv,Pload,Einit,Cost,Final
 %   Outputs:
 %       Pgrid   - Optimal vector of grid power usage [W]
 %       Pbatt   - Optimized battery usage [W]
-%       Ebatt   - Total battery energy over optimization horizon [J]
+%       Ebatt   - Start-of-step battery energy over optimization horizon [J]
 %
 
 % Power offset - battery/grid make up the difference
@@ -36,22 +36,27 @@ Aeq = [eyeMat   eyeMat     zeroMat;
        zeroMat  battPower   battEnergy];  
 beq = [d; Einit; zeros(N-1,1)];
 
-% Generate the objective function
-f = [(Cost*dt)' zeros(1,N) zeros(1,N-1) -FinalWeight];
+% Efinal = Ebatt(N) - dt*Pbatt(N) includes the final dispatch.
+terminalRow = [zeros(1,N) zeros(1,N-1) -dt zeros(1,N-1) 1];
+f = [(Cost*dt)' zeros(1,2*N)] - FinalWeight*terminalRow;
 
 % Constraint equations
 A = [zeroMat    eyeMat      zeroMat; 
      zeroMat    -eyeMat     zeroMat;
      zeroMat    zeroMat     eyeMat;
-     zeroMat    zeroMat     -eyeMat];
+     zeroMat    zeroMat     -eyeMat;
+     terminalRow;
+     -terminalRow];
 b = [batteryMinMax.Pmax*ones(N,1);
     -batteryMinMax.Pmin*ones(N,1);
     batteryMinMax.Emax*ones(N,1);
-    -batteryMinMax.Emin*ones(N,1)];
+    -batteryMinMax.Emin*ones(N,1);
+    batteryMinMax.Emax;
+    -batteryMinMax.Emin];
 
 % Perform Linear programming optimization
 options = optimset('Display','none');
-xopt = linprog(f,A,b,Aeq,beq,[],[],[],options);
+xopt = linprog(f,A,b,Aeq,beq,[],[],options);
 
 % Parse optmization results
 if isempty(xopt)
