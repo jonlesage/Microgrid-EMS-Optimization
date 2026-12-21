@@ -18,6 +18,18 @@ To run this demo:
 3. Run the model in either Heuristic or Optimization mode using the slider
 4. The MATLAB only folder shows the optimization routine with just MATLAB code (no physical model for verification)
 
+### Battery energy accounting
+
+The optimizers return `N` power commands and `N` start-of-step battery energy
+values, with `Ebatt(1) = Einit`. Positive battery power discharges storage.
+The energy after the last command is `Ebatt(end) - dt*Pbatt(end)`. This terminal
+energy is also constrained by `Emin`/`Emax` and used for the `FinalWeight`
+reward, so the final command cannot consume or store unaccounted energy.
+
+Run the optimizer regression tests with `runtests('tests')`. They require
+MATLAB and Optimization Toolbox, but do not require running the physical
+microgrid model.
+
 ## Toolbox Requirements
 - MATLAB
 - Optimization Toolbox
